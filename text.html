@@ -1,6 +1,8 @@
+<!-- 
 ---
 layout: default
 ---
+ -->
 <!DOCTYPE html>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="a31b5c33-7f78-4b92-9df3-5beead6fff21"></script>
 <html>
@@ -31,7 +33,7 @@ export default {
     });
 
     const data = await umamiResponse.json();
-
+    console.log("JSON.stringify(data)",JSON.stringify(data))
     // 将数据返回给你的 GitHub Pages 页面
     return new Response(JSON.stringify(data), {
       headers: {
