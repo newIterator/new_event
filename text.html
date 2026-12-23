@@ -10,5 +10,58 @@ layout: default
         style="width: 100%; height: 600px; border: none;" 
         loading="lazy" title="Analytics Dashboard">
   </iframe>
+  <p>总访问量: <span id="umami-views">加载中...</span></p>
   </body>
+
+<script>
+(async function() {
+  // 你的分享链接中的 ID
+  const shareId = '9qZXMWLgHYjoEaGM'; 
+  // Umami Cloud 的 API 基础地址
+  const baseUrl = 'https://api.umami.is/v1';
+
+  try {
+    // 第一步：用 shareId 换取 websiteId 和 shareToken
+    // 端点路径通常为 /share/{shareId}
+    const shareRes = await fetch(`${baseUrl}/share/${shareId}`);
+    if (!shareRes.ok) throw new Error('获取分享信息失败');
+    const shareData = await shareRes.json();
+    
+    const websiteId = shareData.websiteId;
+    const shareToken = shareData.token; // 或 shareData.shareToken，取决于返回结构
+
+    if (!websiteId || !shareToken) {
+      throw new Error('分享数据中缺少必要字段');
+    }
+
+    // 第二步：用 shareToken 请求统计数据
+    // 注意：请求头中必须带上 x-umami-share-context 和 x-umami-share-token
+    const endAt = Date.now();
+    const startAt = 0; // 0 表示从最早的数据开始
+    
+    const statsRes = await fetch(
+      `${baseUrl}/websites/${websiteId}/stats?startAt=${startAt}&endAt=${endAt}`,
+      {
+        headers: {
+          'x-umami-share-context': '1',
+          'x-umami-share-token': shareToken,
+        },
+      }
+    );
+
+    if (!statsRes.ok) throw new Error(`统计接口返回 ${statsRes.status}`);
+
+    const stats = await statsRes.json();
+    // 根据返回结构，pageviews 可能是数字，也可能是 { value: number } 格式
+    const pageviews = typeof stats.pageviews === 'object' 
+      ? stats.pageviews?.value 
+      : stats.pageviews;
+
+    document.getElementById('umami-views').textContent = pageviews ?? 0;
+  } catch (error) {
+    console.error('Umami 数据获取失败:', error);
+    document.getElementById('umami-views').textContent = '暂不可用';
+  }
+})();
+</script>
 </html>
