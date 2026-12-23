@@ -1,0 +1,46 @@
+name: Update Visitor Count
+
+on:
+  schedule:
+    - cron: '0 0 * * *'  # 每天 UTC 零点运行
+  workflow_dispatch:      # 也允许手动触发
+
+jobs:
+  update-visitors:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write    # 需要写入权限来提交文件
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch traffic data and update visitors.yml
+        env:
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: |
+          # 使用 GitHub Traffic API 获取最近14天的浏览量
+          # 注意：API 返回的是仓库的 views，而非 Pages 的精确访问量，是一个近似值
+          RESPONSE=$(curl -s -H "Authorization: token $TRAFFIC_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/traffic/views")
+          
+          # 解析出 count 字段（最近14天总浏览量）
+          NEW_COUNT=$(echo "$RESPONSE" | jq -r '.count')
+          
+          # 读取当前 visitors.yml 中的 total（如果存在），并与新获取的 count 累加
+          # 因为 Traffic API 只保留14天，所以需要自行累加历史数据
+          OLD_TOTAL=$(cat _data/visitors.yml 2>/dev/null | yq -r '.total' || echo 0)
+          TOTAL=$((OLD_TOTAL + NEW_COUNT))
+          
+          # 写回 visitors.yml
+          echo "total: $TOTAL" > _data/visitors.yml
+
+      - name: Commit and push if changed
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add _data/visitors.yml
+          git diff --staged --quiet || git commit -m "Update visitor count"
+          git push
